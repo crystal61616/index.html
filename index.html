@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우리 학교 오늘의 급식 🏫</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Pretendard 폰트 적용 -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+    <style>
+        body {
+            font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Helvetica Neue", "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* 스크롤바 숨기기 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* 스켈레톤 애니메이션 */
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .skeleton {
+            background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite linear;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex justify-center">
+
+    <!-- 모바일 및 웹 공용 앱 컨테이너 -->
+    <div class="w-full max-w-md bg-white min-h-screen shadow-lg flex flex-col justify-between relative border-x border-slate-100">
+        
+        <!-- 상단 헤더 영역 -->
+        <header class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white pt-6 pb-8 px-5 rounded-b-[2rem] shadow-md relative">
+            <div class="flex justify-between items-center mb-4">
+                <!-- 학교 검색/변경 트리거 영역 -->
+                <div onclick="openSchoolModal()" class="flex items-center gap-2 cursor-pointer hover:opacity-90 active:scale-95 transition duration-150">
+                    <span class="bg-white/20 p-2 rounded-xl backdrop-blur-sm">
+                        <i data-lucide="school" class="w-6 h-6"></i>
+                    </span>
+                    <div>
+                        <div class="flex items-center gap-1">
+                            <h1 id="header-school-name" class="text-lg font-bold tracking-tight">서울고등학교</h1>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-blue-200"></i>
+                        </div>
+                        <p id="header-school-region" class="text-[10px] text-blue-100 flex items-center gap-0.5">
+                            서울특별시교육청 · 터치하여 학교 변경
+                        </p>
+                    </div>
+                </div>
+                <!-- 날짜 선택 달력 아이콘 버튼 -->
+                <label for="date-picker" class="bg-white/20 hover:bg-white/30 transition p-2.5 rounded-xl backdrop-blur-sm cursor-pointer relative">
+                    <i data-lucide="calendar" class="w-5 h-5"></i>
+                    <input type="date" id="date-picker" class="absolute inset-0 opacity-0 cursor-pointer" onchange="handleDatePicker(this.value)">
+                </label>
+            </div>
+
+            <!-- 오늘 날짜 및 정보 표시 -->
+            <div class="mt-2">
+                <span class="text-xs bg-yellow-400 text-slate-900 px-2.5 py-1 rounded-full font-bold">TODAY</span>
+                <h2 id="current-display-date" class="text-2xl font-black mt-2">로딩 중...</h2>
+            </div>
+        </header>
+
+        <!-- 메인 콘텐츠 영역 -->
+        <main class="flex-1 px-5 -mt-4 pb-8 z-10">
+            <!-- 요일 간편 선택 탭 (주간 보기 - 현재 선택된 날짜 기준으로 자동 5일 생성됨) -->
+            <div id="weekday-tabs-container" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-2 flex justify-between gap-1 mb-5">
+                <!-- JS에서 동적으로 요일별 날짜 탭을 렌더링합니다. -->
+            </div>
+
+            <!-- 급식 카드 렌더링 영역 -->
+            <div id="meal-cards-container" class="space-y-5">
+                <!-- 스켈레톤 기본 상태 -->
+                <div class="bg-white rounded-3xl border border-slate-100 shadow-sm p-5 space-y-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-2xl skeleton"></div>
+                        <div class="space-y-2 flex-1">
+                            <div class="h-4 w-24 rounded skeleton"></div>
+                            <div class="h-3 w-32 rounded skeleton"></div>
+                        </div>
+                    </div>
+                    <div class="space-y-2 pt-2">
+                        <div class="h-8 rounded skeleton"></div>
+                        <div class="h-8 rounded skeleton"></div>
+                        <div class="h-8 rounded skeleton"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- 알레르기 안내 모달 및 하단 고정 바 -->
+        <footer class="bg-slate-50 border-t border-slate-200 p-4">
+            <div class="flex justify-between items-center text-xs text-slate-500">
+                <button onclick="openAllergyInfo()" class="flex items-center gap-1.5 hover:text-blue-600 transition font-medium">
+                    <i data-lucide="info" class="w-4 h-4"></i>
+                    알레르기 정보 및 기호 보기
+                </button>
+                <span>나이스 실시간 연동 완료</span>
+            </div>
+        </footer>
+
+        <!-- 학교 검색/선택 모달 (바텀 시트 스타일) -->
+        <div id="school-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-end justify-center">
+            <div class="bg-white w-full max-w-md rounded-t-[2rem] p-6 shadow-2xl flex flex-col h-[80vh] transition-transform duration-300">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <i data-lucide="search" class="text-blue-500"></i>
+                        우리 학교 검색하기
+                    </h3>
+                    <button onclick="closeSchoolModal()" class="p-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                
+                <!-- 검색 입력창 및 버튼 -->
+                <form onsubmit="handleSchoolSearch(event)" class="flex gap-2 mb-4">
+                    <div class="relative flex-1">
+                        <input type="text" id="school-search-input" placeholder="학교 이름을 검색하세요 (예: 서울고, 미래중)" class="w-full pl-10 pr-4 py-3 bg-slate-100 border border-transparent rounded-xl focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-sm transition">
+                        <i data-lucide="search" class="absolute left-3.5 top-3.5 w-4.5 h-4.5 text-slate-400"></i>
+                    </div>
+                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 rounded-xl transition text-sm">검색</button>
+                </form>
+
+                <!-- 학교 목록 리스트 영역 -->
+                <div id="school-list-container" class="space-y-2 overflow-y-auto flex-1 pr-1 no-scrollbar">
+                    <div class="py-12 text-center text-slate-400 flex flex-col items-center">
+                        <i data-lucide="school" class="w-12 h-12 text-slate-300 mb-3"></i>
+                        <p class="text-sm">학교명을 입력하고 검색을 시작해 보세요!</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 알레르기 안내 팝업 모달 -->
+        <div id="allergy-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-end justify-center">
+            <div class="bg-white w-full max-w-md rounded-t-[2rem] p-6 shadow-2xl transition-transform duration-300">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <i data-lucide="info" class="text-blue-500"></i>
+                        알레르기 유발 식품 안내
+                    </h3>
+                    <button onclick="closeAllergyInfo()" class="p-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+                    급식 메뉴 뒤의 유발 번호는 아래 식품들을 뜻합니다. 해당되는 학생들은 식사 시 꼭 참고해 안전하게 먹도록 해요!
+                </p>
+                <div class="grid grid-cols-3 gap-2 text-xs text-slate-700 max-h-60 overflow-y-auto pr-1">
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🥚 <span class="text-slate-400">①</span> 난류</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🥛 <span class="text-slate-400">②</span> 우유</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🌾 <span class="text-slate-400">③</span> 메밀</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🥜 <span class="text-slate-400">④</span> 땅콩</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🫘 <span class="text-slate-400">⑤</span> 대두</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🌾 <span class="text-slate-400">⑥</span> 밀</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🐟 <span class="text-slate-400">⑦</span> 고등어</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🦀 <span class="text-slate-400">⑧</span> 게</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🦐 <span class="text-slate-400">⑨</span> 새우</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🐷 <span class="text-slate-400">⑩</span> 돼지고기</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🍑 <span class="text-slate-400">⑪</span> 복숭아</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🍅 <span class="text-slate-400">⑫</span> 토마토</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🧪 <span class="text-slate-400">⑬</span> 아황산류</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🥜 <span class="text-slate-400">⑭</span> 호두</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🐔 <span class="text-slate-400">⑮</span> 닭고기</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🐮 <span class="text-slate-400">⑯</span> 쇠고기</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🦑 <span class="text-slate-400">⑰</span> 오징어</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🐚 <span class="text-slate-400">⑱</span> 조개류</div>
+                    <div class="bg-slate-50 p-2 rounded-lg flex items-center gap-1.5 font-medium">🌲 <span class="text-slate-400">⑲</span> 잣</div>
+                </div>
+                <button onclick="closeAllergyInfo()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl mt-5 transition shadow-lg shadow-blue-200">확인했습니다</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // 알레르기 유발 정보 번호 대조표
+        const allergyMap = {
+            1: { name: '난류', icon: '🥚' },
+            2: { name: '우유', icon: '🥛' },
+            3: { name: '메밀', icon: '🌾' },
+            4: { name: '땅콩', icon: '🥜' },
+            5: { name: '대두', icon: '🫘' },
+            6: { name: '밀', icon: '🌾' },
+            7: { name: '고등어', icon: '🐟' },
+            8: { name: '게', icon: '🦀' },
+            9: { name: '새우', icon: '🦐' },
+            10: { name: '돼지고기', icon: '🐷' },
+            11: { name: '복숭아', icon: '🍑' },
+            12: { name: '토마토', icon: '🍅' },
+            13: { name: '아황산류', icon: '🧪' },
+            14: { name: '호두', icon: '🥜' },
+            15: { name: '닭고기', icon: '🐔' },
+            16: { name: '쇠고기', icon: '🐮' },
+            17: { name: '오징어', icon: '🦑' },
+            18: { name: '조개류', icon: '🐚' },
+            19: { name: '잣', icon: '🌲' }
+        };
+
+        // 초기 앱 상태 선언 (기본 설정: 서울고등학교)
+        let currentSchool = {
+            officeCode: "B10", // 서울특별시교육청
+            officeName: "서울특별시교육청",
+            schoolCode: "7010057", // 서울고등학교 코드
+            schoolName: "서울고등학교"
+        };
+
+        // 주말(토, 일)일 경우 사용자들이 빈 화면을 보지 않도록 곧바로 다음 주 월요일로 첫 시작일을 돌려줍니다.
+        let currentDate = new Date();
+        const currentDay = currentDate.getDay();
+        if (currentDay === 0) { // 일요일
+            currentDate.setDate(currentDate.getDate() + 1);
+        } else if (currentDay === 6) { // 토요일
+            currentDate.setDate(currentDate.getDate() + 2);
+        }
+
+        // 실시간 날짜 포맷 변환 유틸리티 함수들
+        function getFormattedDateString(date) {
+            const yyyy = date.getFullYear();
+            const mm = String(date.getMonth() + 1).padStart(2, '0');
+            const dd = String(date.getDate()).padStart(2, '0');
+            return `${yyyy}${mm}${dd}`; // YYYYMMDD 형태로 리턴
+        }
+
+        function getDisplayDateString(date) {
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일 (${days[date.getDay()]})`;
+        }
+
+        // 현재 날짜 기준으로 주간 (월~금요일) Date 데이터 5일 생성 기능
+        function getWeekDays(targetDate) {
+            const day = targetDate.getDay();
+            const distanceToMonday = day === 0 ? -6 : 1 - day; // 일요일 예외 조정
+            const monday = new Date(targetDate);
+            monday.setDate(targetDate.getDate() + distanceToMonday);
+            
+            const weekDays = [];
+            for (let i = 0; i < 5; i++) {
+                const d = new Date(monday);
+                d.setDate(monday.getDate() + i);
+                weekDays.push(d);
+            }
+            return weekDays;
+        }
+
+        // 나이스 API가 던지는 음식 텍스트에서 알레르기 유발 번호 파싱 및 가공
+        function parseDish(dishStr) {
+            // 정규식을 사용해 괄호 안의 소수점 번호들을 추출 (예: "불고기덮밥 (5.6.10.13.)")
+            const regex = /\(([\d\.]+)\)/;
+            const match = dishStr.match(regex);
+            let name = dishStr.replace(regex, '').trim();
+            
+            // 특수문자 및 불필요한 공백 한 번 더 정리
+            name = name.replace(/<br\s*\/?>/gi, '').trim();
+            
+            let allergies = [];
+            if (match && match[1]) {
+                allergies = match[1].split('.')
+                    .map(num => parseInt(num.trim()))
+                    .filter(num => !isNaN(num));
+            }
+            return { name, allergies };
+        }
+
+        // 식단 원본 데이터를 파싱하여 리스트 반환
+        function parseMealRow(dishHtml) {
+            const rawDishes = dishHtml.split(/<br\s*\/?>/gi);
+            return rawDishes
+                .map(dish => {
+                    const cleaned = dish.trim();
+                    if (!cleaned) return null;
+                    return parseDish(cleaned);
+                })
+                .filter(item => item !== null);
+        }
+
+        // 특정 일자 및 요일 간편 선택 탭 렌더링
+        function renderWeekdayTabs() {
+            const weekDays = getWeekDays(currentDate);
+            const container = document.getElementById('weekday-tabs-container');
+            container.innerHTML = '';
+            
+            const daysKor = ['일', '월', '화', '수', '목', '금', '토'];
+            
+            weekDays.forEach(day => {
+                const dateStr = getFormattedDateString(day);
+                const isActive = dateStr === getFormattedDateString(currentDate);
+                const isToday = getFormattedDateString(day) === getFormattedDateString(new Date());
+                
+                const activeClass = isActive 
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-100 font-bold scale-105' 
+                    : 'bg-transparent text-slate-800 hover:bg-slate-100';
+                
+                const todayBadge = isToday && !isActive
+                    ? '<span class="absolute top-1 right-2 w-1.5 h-1.5 bg-blue-500 rounded-full"></span>'
+                    : '';
+
+                container.innerHTML += `
+                    <button onclick="selectDateStr('${dateStr}')" class="weekday-tab relative flex-1 py-2.5 rounded-xl flex flex-col items-center transition-all duration-200 ${activeClass}">
+                        ${todayBadge}
+                        <span class="text-[10px] ${isActive ? 'text-blue-100' : 'text-slate-400'} font-medium">${daysKor[day.getDay()]}</span>
+                        <span class="text-sm font-bold mt-0.5">${day.getDate()}</span>
+                    </button>
+                `;
+            });
+        }
+
+        // 나이스 API를 통한 특정 날짜 급식 데이터 Fetch 및 렌더링
+        async function fetchAndRenderMeals() {
+            const container = document.getElementById('meal-cards-container');
+            const dateDisplay = document.getElementById('current-display-date');
+            
+            // 로딩 상태 반영 스켈레톤 UI
+            container.innerHTML = `
+                <div class="bg-white rounded-3xl border border-slate-100 shadow-sm p-5 space-y-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-2xl skeleton"></div>
+                        <div class="space-y-2 flex-1">
+                            <div class="h-4 w-24 rounded skeleton"></div>
+                            <div class="h-3 w-32 rounded skeleton"></div>
+                        </div>
+                    </div>
+                    <div class="space-y-2 pt-2">
+                        <div class="h-8 rounded skeleton"></div>
+                        <div class="h-8 rounded skeleton"></div>
+                        <div class="h-8 rounded skeleton"></div>
+                    </div>
+                </div>
+            `;
+            
+            // 헤더 정보 실시간 동기화
+            document.getElementById('header-school-name').innerText = currentSchool.schoolName;
+            document.getElementById('header-school-region').innerText = `${currentSchool.officeName} · 터치하여 학교 변경`;
+            dateDisplay.innerText = getDisplayDateString(currentDate);
+
+            const ymd = getFormattedDateString(currentDate);
+            
+            // 나이스 오픈 API 주소
+            const url = `https://open.neis.go.kr/hub/mealServiceDietInfo?Type=json&pIndex=1&pSize=10&ATPT_OFCDC_SC_CODE=${currentSchool.officeCode}&SD_SCHUL_CODE=${currentSchool.schoolCode}&MLSV_YMD=${ymd}`;
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.mealServiceDietInfo) {
+                    const rows = data.mealServiceDietInfo[1].row;
+                    container.innerHTML = ''; // 스켈레톤 청소
+
+                    rows.forEach((meal, index) => {
+                        const mealType = meal.MMEAL_SC_NM; // 조식, 중식, 석식
+                        const isLunch = mealType === "중식";
+                        const isBreakfast = mealType === "조식";
+                        
+                        let gradientColor = "from-amber-400 to-orange-500";
+                        let iconName = "sun";
+                        
+                        if (isBreakfast) {
+                            gradientColor = "from-teal-400 to-emerald-500";
+                            iconName = "sunrise";
+                        } else if (!isLunch) {
+                            gradientColor = "from-indigo-500 to-purple-600";
+                            iconName = "moon";
+                        }
+
+                        const calorie = meal.CAL_INFO || '정보 없음';
+                        const dishes = parseMealRow(meal.DDISH_NM);
+                        const originInfo = meal.ORGN_INFO ? meal.ORGN_INFO.replace(/<br\s*\/?>/gi, ', ') : '등록된 정보 없음';
+
+                        let dishItemsHtml = '';
+                        dishes.forEach(dish => {
+                            // 주요 메인 요리를 어림짐작하기 위해 글자 수나 키워드가 큰 메뉴 강조 
+                            const isHighlight = dish.name.includes('고기') || dish.name.includes('돈까스') || dish.name.includes('치킨') || dish.name.includes('갈비') || dish.name.length > 8;
+                            const highlightClass = isHighlight ? 'bg-amber-50/70 border border-amber-200/50' : '';
+                            const fontClass = isHighlight ? 'font-bold text-amber-900' : 'font-medium text-slate-700';
+
+                            let allergyBadges = '';
+                            if (dish.allergies.length > 0) {
+                                allergyBadges = dish.allergies.map(num => {
+                                    const item = allergyMap[num];
+                                    return item ? `<span class="inline-flex items-center justify-center bg-slate-100 text-slate-600 rounded-md w-6 h-6 text-xs font-semibold cursor-help" title="${item.name}">${item.icon}</span>` : '';
+                                }).join('');
+                            }
+
+                            dishItemsHtml += `
+                                <div class="flex items-center justify-between py-2.5 px-3 rounded-xl transition ${highlightClass}">
+                                    <span class="${fontClass} text-base">${dish.name}</span>
+                                    <div class="flex gap-1">${allergyBadges}</div>
+                                </div>
+                            `;
+                        });
+
+                        container.innerHTML += `
+                            <div class="bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden">
+                                <!-- 카드 헤더 -->
+                                <div class="p-5 flex justify-between items-center bg-slate-50/70 border-b border-slate-100">
+                                    <div class="flex items-center gap-3">
+                                        <span class="bg-gradient-to-br ${gradientColor} text-white w-10 h-10 rounded-2xl flex items-center justify-center shadow-sm">
+                                            <i data-lucide="${iconName}" class="w-5 h-5"></i>
+                                        </span>
+                                        <div>
+                                            <h3 class="font-bold text-slate-900 text-lg flex items-center gap-2">
+                                                ${mealType}
+                                                <span class="text-xs bg-slate-200/80 text-slate-600 px-2.5 py-0.5 rounded-full font-semibold">${calorie}</span>
+                                            </h3>
+                                        </div>
+                                    </div>
+                                    <span class="text-[11px] font-bold text-blue-600 bg-blue-50 px-2.5 py-1.5 rounded-xl">실시간 나이스 데이터</span>
+                                </div>
+
+                                <!-- 메뉴 목록 -->
+                                <div class="p-4 space-y-1 divide-y divide-slate-50">
+                                    ${dishItemsHtml}
+                                </div>
+
+                                <!-- 원산지 아코디언 드롭다운 -->
+                                <details class="border-t border-slate-100 text-xs text-slate-500 bg-slate-50">
+                                    <summary class="px-5 py-3 font-semibold text-slate-400 cursor-pointer focus:outline-none select-none hover:text-slate-600 transition flex justify-between items-center">
+                                        <span>식자재 원산지 정보</span>
+                                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform"></i>
+                                    </summary>
+                                    <div class="px-5 pb-4 leading-relaxed text-slate-500 whitespace-normal">
+                                        ${originInfo}
+                                    </div>
+                                </details>
+                            </div>
+                        `;
+                    });
+
+                } else {
+                    // 해당 날짜에 급식 정보가 전혀 존재하지 않는 주말, 방학 등 예외 처리
+                    container.innerHTML = `
+                        <div class="bg-white rounded-3xl p-8 text-center border border-dashed border-slate-200">
+                            <div class="bg-slate-50 text-slate-400 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <i data-lucide="utensils-cross" class="w-8 h-8"></i>
+                            </div>
+                            <h3 class="text-lg font-bold text-slate-800 mb-1">등록된 급식이 없습니다</h3>
+                            <p class="text-sm text-slate-400 leading-relaxed mb-4">
+                                주말, 공휴일 또는 방학일 수 있습니다.<br>상단 요일바에서 다른 날을 선택해 보세요.
+                            </p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                // API 통신 및 네트워크 실패 예외 처리
+                container.innerHTML = `
+                    <div class="bg-white rounded-3xl p-8 text-center border border-dashed border-red-100">
+                        <div class="bg-red-50 text-red-500 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i data-lucide="wifi-off" class="w-8 h-8"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-slate-800 mb-1">데이터 연동 실패</h3>
+                        <p class="text-sm text-slate-400 leading-relaxed mb-4">
+                            나이스(NEIS) 시스템 일시 장애 또는 네트워크 접속이 불안정합니다. 다시 시도해 주세요.
+                        </p>
+                        <button onclick="fetchAndRenderMeals()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition shadow-md shadow-blue-100">
+                            다시 시도하기
+                        </button>
+                    </div>
+                `;
+            }
+            lucide.createIcons();
+        }
+
+        // 요일 탭 선택 변경 트리거
+        function selectDateStr(dateStr) {
+            const year = parseInt(dateStr.substring(0, 4));
+            const month = parseInt(dateStr.substring(4, 6)) - 1;
+            const date = parseInt(dateStr.substring(6, 8));
+            
+            currentDate = new Date(year, month, date);
+            renderWeekdayTabs();
+            fetchAndRenderMeals();
+        }
+
+        // 직접 캘린더 피커 날짜 변경 콜백
+        function handleDatePicker(selectedDateStr) {
+            if (!selectedDateStr) return;
+            const [y, m, d] = selectedDateStr.split('-');
+            currentDate = new Date(parseInt(y), parseInt(m) - 1, parseInt(d));
+            
+            renderWeekdayTabs();
+            fetchAndRenderMeals();
+        }
+
+        // 학교 검색 모달 제어 함수
+        function openSchoolModal() {
+            document.getElementById('school-modal').classList.remove('hidden');
+            document.getElementById('school-search-input').value = '';
+            document.getElementById('school-list-container').innerHTML = `
+                <div class="py-12 text-center text-slate-400 flex flex-col items-center">
+                    <i data-lucide="school" class="w-12 h-12 text-slate-300 mb-3"></i>
+                    <p class="text-sm">전국에 있는 학교명을 적고 검색해보세요!</p>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        function closeSchoolModal() {
+            document.getElementById('school-modal').classList.add('hidden');
+        }
+
+        // 실시간 나이스 학교 정보 검색 API 호출 및 처리
+        async function handleSchoolSearch(e) {
+            e.preventDefault();
+            const input = document.getElementById('school-search-input').value.trim();
+            const listContainer = document.getElementById('school-list-container');
+            
+            if (!input) {
+                showSnackbar("검색할 학교 이름을 입력해 주세요!");
+                return;
+            }
+
+            listContainer.innerHTML = `
+                <div class="py-12 text-center text-slate-400 flex flex-col items-center">
+                    <div class="w-8 h-8 rounded-full border-4 border-slate-200 border-t-blue-500 animate-spin mb-3"></div>
+                    <p class="text-sm">나이스 데이터베이스 조회 중...</p>
+                </div>
+            `;
+
+            const url = `https://open.neis.go.kr/hub/schoolInfo?Type=json&pIndex=1&pSize=40&SCHUL_NM=${encodeURIComponent(input)}`;
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.schoolInfo) {
+                    const list = data.schoolInfo[1].row;
+                    listContainer.innerHTML = '';
+
+                    list.forEach(school => {
+                        const officeCode = school.ATPT_OFCDC_SC_CODE;
+                        const officeName = school.ATPT_OFCDC_SC_NM;
+                        const schoolCode = school.SD_SCHUL_CODE;
+                        const schoolName = school.SCHUL_NM;
+                        const address = school.ORG_RDNMA || '주소 정보 없음';
+
+                        const div = document.createElement('div');
+                        div.className = "p-4 border border-slate-100 rounded-2xl cursor-pointer hover:border-blue-500 hover:bg-blue-50/30 transition flex justify-between items-center";
+                        div.onclick = () => selectSchool(officeCode, officeName, schoolCode, schoolName);
+                        div.innerHTML = `
+                            <div class="flex-1 min-w-0 pr-3">
+                                <span class="text-[10px] bg-blue-100 text-blue-700 font-bold px-2 py-0.5 rounded">${officeName}</span>
+                                <h4 class="font-bold text-slate-900 text-sm mt-1.5 truncate">${schoolName}</h4>
+                                <p class="text-xs text-slate-400 mt-0.5 truncate">${address}</p>
+                            </div>
+                            <i data-lucide="chevron-right" class="w-5 h-5 text-slate-300 flex-shrink-0"></i>
+                        `;
+                        listContainer.appendChild(div);
+                    });
+                } else {
+                    listContainer.innerHTML = `
+                        <div class="py-12 text-center text-slate-400 flex flex-col items-center">
+                            <i data-lucide="search-slash" class="w-12 h-12 text-slate-300 mb-3"></i>
+                            <p class="text-sm">검색 결과가 없습니다.<br><span class="text-xs text-slate-400">정확한 학교 명칭을 입력했는지 확인해 주세요.</span></p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                listContainer.innerHTML = `
+                    <div class="py-12 text-center text-slate-400 flex flex-col items-center">
+                        <i data-lucide="triangle-alert" class="w-12 h-12 text-red-400 mb-3"></i>
+                        <p class="text-sm">학교 조회 실패<br><span class="text-xs text-slate-400">네트워크 통신망 상태를 확인해 주세요.</span></p>
+                    </div>
+                `;
+            }
+            lucide.createIcons();
+        }
+
+        // 최종 학교 변경 선택 콜백 함수
+        function selectSchool(officeCode, officeName, schoolCode, schoolName) {
+            currentSchool = { officeCode, officeName, schoolCode, schoolName };
+            closeSchoolModal();
+            fetchAndRenderMeals();
+            showSnackbar(`🏫 [${schoolName}]의 실시간 급식 조회를 시작합니다!`);
+        }
+
+        // 모바일 맞춤형 고해상도 스낵바 안내 메시지 생성 유틸리티
+        function showSnackbar(message) {
+            const old = document.getElementById('global-snackbar');
+            if (old) old.remove();
+
+            const snackbar = document.createElement('div');
+            snackbar.id = "global-snackbar";
+            snackbar.className = "fixed bottom-20 left-1/2 transform -translate-x-1/2 bg-slate-900/95 text-white text-xs font-bold px-5 py-3 rounded-2xl shadow-xl z-50 flex items-center gap-2 animate-bounce backdrop-blur-sm";
+            snackbar.innerHTML = `<span>${message}</span>`;
+            document.body.appendChild(snackbar);
+            
+            setTimeout(() => {
+                snackbar.remove();
+            }, 2500);
+        }
+
+        // 알레르기 안내 모달 제어 함수들
+        function openAllergyInfo() {
+            document.getElementById('allergy-modal').classList.remove('hidden');
+        }
+
+        function closeAllergyInfo() {
+            document.getElementById('allergy-modal').classList.add('hidden');
+        }
+
+        // 앱 기동 시 최초 실행 라이프사이클 함수
+        window.onload = function() {
+            renderWeekdayTabs();
+            fetchAndRenderMeals();
+        };
+    </script>
+</body>
+</html>
